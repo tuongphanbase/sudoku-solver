@@ -1,0 +1,7 @@
+{
+  "name": "sudoku-tung-buoc",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": { "test": "node test/engine.test.js && node test/ui.test.js" },
+  "devDependencies": { "jsdom": "^24.0.0" }
+}

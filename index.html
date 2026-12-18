@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Giải Sudoku từng bước</title>
+<meta name="claude:search" content="Ứng dụng giải Sudoku 9x9 chạy ngay trong trình duyệt. Người dùng nhập đề hoặc tạo đề mới ở mức dễ, trung bình, khó, rồi giải ngay, xem từng bước suy luận có lời giải thích tiếng Việt, xin gợi ý và chấm độ khó. Lưới số kiểu trang báo với dải tiêu đề xanh đậm. Còn gọi là sudoku solver, trò chơi ô số.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0d1322);
+  --ink:light-dark(#141a28,#e7ebf4);
+  --soft:light-dark(#525b6e,#a9b2c6);
+  --band:light-dark(#1b3a8c,#132a66);
+  --accent:light-dark(#1f4fd6,#86a8ff);
+  --auto:light-dark(#5a74b8,#8c9bc4);
+  --bad:light-dark(#cf2a2a,#ff7070);
+  --badbg:light-dark(#ffe3e0,#4a1b1f);
+  --mark:light-dark(#ffe27a,#5b4b12);
+  --marksoft:light-dark(#fff6cf,#2c2814);
+  --line:light-dark(#141a28,#c9d1e4);
+  --thin:light-dark(#c5cbd8,#38425a);
+  --panel:light-dark(#f2f4f9,#151d30);
+  --sel:light-dark(#cfdcff,#2a3f77);
+  --peer:light-dark(#eef2fa,#162036);
+  --same:light-dark(#dde6fb,#203158);
+  --btn:light-dark(#ffffff,#1b2439);
+  --btnline:light-dark(#c9cfdb,#34405a);
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3.2vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header{background:var(--band);color:#fff}
+header .in{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 8px;font-weight:700;letter-spacing:-.01em}
+header p{margin:0;max-width:62ch;color:#dfe6ff}
+.wrap{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,580px) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start;padding-top:clamp(20px,3vw,36px)}
+@media(max-width:880px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.frame{display:grid;grid-template-columns:20px minmax(0,1fr);grid-template-rows:22px auto;max-width:580px}
+.cols,.rows{display:grid;color:var(--soft);font-size:13px;text-align:center}
+.cols{grid-column:2;grid-template-columns:repeat(9,minmax(0,1fr));align-items:end;padding-bottom:3px}
+.rows{grid-row:2;grid-template-rows:repeat(9,minmax(0,1fr));align-items:center;padding-right:4px}
+#board{grid-column:2;grid-row:2;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));aspect-ratio:1;border:3px solid var(--line);container-type:inline-size;background:var(--bg);user-select:none}
+.cell{all:unset;box-sizing:border-box;position:relative;display:grid;place-items:center;border-right:1px solid var(--thin);border-bottom:1px solid var(--thin);font-size:6.4cqi;font-weight:500;color:var(--accent);cursor:pointer;aspect-ratio:1;font-variant-numeric:tabular-nums}
+.cell.br{border-right:2px solid var(--line)}
+.cell.bb{border-bottom:2px solid var(--line)}
+.cell.given{color:var(--ink);font-weight:700}
+.cell.auto{color:var(--auto)}
+.cell.peer{background:var(--peer)}
+.cell.same{background:var(--same)}
+.cell.sel{background:var(--sel)}
+.cell.area{background:var(--marksoft)}
+.cell.focus{background:var(--mark)}
+.cell.placed{box-shadow:inset 0 0 0 3px var(--accent)}
+.cell.bad{color:var(--bad);background:var(--badbg)}
+.cell.wrong::after{content:"";position:absolute;left:22%;right:22%;bottom:12%;height:3px;border-radius:2px;background:var(--bad)}
+.cell:focus-visible{outline:3px solid var(--accent);outline-offset:-3px;z-index:1}
+.cands{display:grid;grid-template-columns:repeat(3,1fr);width:100%;height:100%;padding:6%;font-size:max(9px,2.5cqi);font-weight:500;color:var(--soft);line-height:1}
+.cands span{display:grid;place-items:center}
+.cands .x{color:var(--bad);text-decoration:line-through;font-weight:700}
+#pad{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin:14px 0 0 20px;max-width:560px}
+@media(max-width:460px){#pad{grid-template-columns:repeat(5,minmax(0,1fr))}}
+button{font:inherit;color:var(--ink);background:var(--btn);border:1px solid var(--btnline);border-radius:10px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+#pad button{font-size:22px;font-weight:600;padding:6px 0;min-height:48px}
+#pad .del{font-size:15px;font-weight:500}
+.pri{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#0d1322);font-weight:600}
+.small{font-size:14px;color:var(--soft);margin:10px 0 0 20px}
+.side{display:flex;flex-direction:column;gap:14px;padding-bottom:40px}
+#status{margin:0;font-size:17px;font-weight:600;line-height:1.4}
+#status small{display:block;font-weight:400;font-size:14px;color:var(--soft);margin-top:2px}
+#status.ok{color:light-dark(#156b3a,#6fd69a)}#status.warn{color:var(--bad)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.seg{display:inline-flex;border:1px solid var(--btnline);border-radius:12px;padding:3px;gap:3px;align-self:flex-start;background:var(--panel)}
+.seg button{border:0;background:transparent;border-radius:9px}
+.seg button[aria-checked=true]{background:var(--btn);box-shadow:0 1px 3px rgba(0,0,0,.18);font-weight:600}
+.gen{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.gen span{font-weight:600;margin-right:4px}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px;cursor:pointer;min-height:44px}
+.chk input{width:20px;height:20px;accent-color:var(--accent)}
+#panel{background:var(--panel);border-radius:14px;padding:18px clamp(14px,2vw,22px)}
+#panel h2{font-size:19px;margin:0 0 6px;line-height:1.25}
+#panel p{margin:6px 0}
+.tag{display:inline-block;background:var(--btn);border:1px solid var(--btnline);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600;margin-left:6px;vertical-align:2px}
+.pre{font-size:14px;color:var(--soft);padding-left:18px;margin:6px 0}
+.big{font-size:40px;font-weight:700;line-height:1.05;margin:4px 0}
+.bars{display:grid;gap:6px;margin-top:10px}
+.bar{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 2.4em;gap:10px;align-items:center;font-size:14px}
+.bar i{display:block;height:12px;border-radius:6px;background:var(--accent)}
+.bar b{text-align:right;font-weight:600}
+.lv{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:8px 0 4px}
+.lv span{height:10px;border-radius:5px;background:var(--thin)}.lv span.on{background:var(--accent)}
+.steplist{list-style:none;margin:12px 0 0;padding:0;max-height:240px;overflow:auto;border-top:1px solid var(--btnline)}
+.steplist button{all:unset;box-sizing:border-box;display:block;width:100%;padding:7px 8px;font-size:14px;cursor:pointer;border-bottom:1px solid var(--btnline)}
+.steplist button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.steplist button.cur{background:var(--mark);font-weight:600}
+.steplist .n{display:inline-block;width:2.6em;color:var(--soft)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--soft);margin-top:8px}
+.legend b{font-weight:700;color:var(--ink)}.legend em{font-style:normal;color:var(--accent);font-weight:600}
+details{border-top:1px solid var(--btnline);padding-top:10px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+textarea{width:100%;font:15px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--btn);color:var(--ink);border:1px solid var(--btnline);border-radius:10px;padding:10px;margin:8px 0;resize:vertical;font-size:16px}
+kbd{font:13px ui-monospace,Menlo,monospace;border:1px solid var(--btnline);border-radius:5px;padding:1px 5px;background:var(--btn)}
+@media(prefers-reduced-motion:no-preference){.cell{transition:background-color .12s}}
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+  <h1>Giải Sudoku</h1>
+  <p>Nhập đề hoặc tạo đề mới, rồi giải ngay, xem từng bước suy luận hoặc xin gợi ý cho ô tiếp theo.</p>
+</div></header>
+
+<main class="wrap band">
+  <section>
+    <div class="frame">
+      <div class="cols" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></div>
+      <div class="rows" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></div>
+      <div id="board" role="grid" aria-label="Lưới Sudoku 9 x 9"></div>
+    </div>
+    <div id="pad" aria-label="Bàn số"></div>
+    <p id="sample" class="small" hidden>Đây là đề mẫu mức trung bình, đã điền sẵn vài ô. Bấm “Tạo đề mới” hoặc “Lưới trống” để bắt đầu đề của bạn.</p>
+  </section>
+
+  <aside class="side">
+    <p id="status" role="status"></p>
+    <div class="seg" role="radiogroup" aria-label="Chế độ">
+      <button id="m-edit" role="radio" aria-checked="false">Nhập đề</button>
+      <button id="m-play" role="radio" aria-checked="true">Tự giải</button>
+    </div>
+    <div class="row">
+      <button id="b-hint" class="pri">Gợi ý</button>
+      <button id="b-steps">Giải từng bước</button>
+      <button id="b-solve">Giải ngay</button>
+      <button id="b-check">Kiểm tra</button>
+    </div>
+    <div class="gen"><span>Tạo đề mới</span>
+      <button data-lv="easy">Dễ</button><button data-lv="medium">Trung bình</button><button data-lv="hard">Khó</button>
+    </div>
+    <div class="row">
+      <button id="b-rate">Chấm độ khó</button>
+      <button id="b-undo">Hoàn tác</button>
+      <button id="b-reset">Xóa phần đã điền</button>
+      <button id="b-clear">Lưới trống</button>
+    </div>
+    <label class="chk"><input type="checkbox" id="c-cands"> Hiện các số có thể điền vào ô trống</label>
+    <section id="panel" aria-live="polite"></section>
+    <details id="io">
+      <summary>Dán hoặc chép đề dạng chữ</summary>
+      <textarea id="t-io" rows="3" placeholder="81 ký tự theo từng hàng, dùng 0 hoặc dấu chấm cho ô trống"></textarea>
+      <div class="row"><button id="b-load">Nạp đề này</button><button id="b-copy">Chép đề hiện tại</button></div>
+      <p id="io-msg" class="small" style="margin-left:0"></p>
+    </details>
+  </aside>
+</main>
+
+<script src="sudoku.js"></script>
+<script>
+{
+  const S = window.Sudoku;
+  const $ = id => document.getElementById(id);
+  const board = $('board'), pad = $('pad'), panel = $('panel'), statusEl = $('status');
+  const SAMPLE = '.....38..9.8.7..2..4...8..91.7.86..4.........2..54.7.65..6...3..9..3.1.2..19.....';
+  const SAMPLE_SOL = '675293841918475623342168579157386294469721385283549716524617938796834152831952467';
+  const SAMPLE_FILL = [4, 60, 34, 66, 39, 30];
+  const zero = () => new Array(81).fill(0);
+  const LVNAME = { easy: 'Dễ', medium: 'Trung bình', hard: 'Khó' };
+
+  let st = { given: zero(), entry: zero(), auto: zero(), mode: 'play', sel: 0, cands: false, sample: false, io: '' };
+  let hist = [], wrong = new Set(), panelMode = 'help', hintRes = null, rating = null, msg = '';
+  let run = null, si = -1, info = null, infoKey = null;
+
+  const values = () => st.given.map((g, i) => g || st.entry[i]);
+  const cname = i => S.cellName(i);
+
+  function getInfo() {
+    const k = S.stringify(st.given);
+    if (k === infoKey) return info;
+    infoKey = k;
+    if (S.conflicts(st.given).size) info = { status: 'conflict' };
+    else {
+      const r = S.countSolutions(st.given, 2, { maxNodes: 300000 });
+      info = r.aborted ? { status: 'unknown' } : r.count === 0 ? { status: 'none' }
+        : r.count > 1 ? { status: 'multiple', solution: r.solution } : { status: 'unique', solution: r.solution };
+    }
+    return info;
+  }
+
+  /* ---------- building ---------- */
+  const cells = [];
+  for (let i = 0; i < 81; i++) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cell';
+    b.dataset.i = i;
+    b.setAttribute('role', 'gridcell');
+    b.tabIndex = -1;
+    b.addEventListener('click', () => select(i, false));
+    board.appendChild(b);
+    cells.push(b);
+  }
+  pad.innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button type="button" data-d="${d}" aria-label="Điền ${d}">${d}</button>`).join('')
+    + '<button type="button" data-d="0" class="del">Xóa ô</button>';
+  pad.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    input(+b.dataset.d);
+    cells[st.sel].focus({ preventScroll: true });
+  });
+
+  /* ---------- state changes ---------- */
+  function snap() { return { given: st.given.slice(), entry: st.entry.slice(), auto: st.auto.slice(), mode: st.mode, sample: st.sample }; }
+  function push() { hist.push(snap()); if (hist.length > 300) hist.shift(); }
+  function persist() {
+    try { localStorage.setItem('sudoku-vi-v1', JSON.stringify(st)); } catch (e) { /* storage may be unavailable */ }
+  }
+  window.claude?.hot?.snapshot?.(() => ({ ...st, io: $('t-io').value }));
+
+  function commit() { persist(); render(); }
+
+  function select(i, focus) {
+    st.sel = i;
+    render();
+    if (focus !== false || document.activeElement?.classList.contains('cell')) cells[i].focus({ preventScroll: true });
+  }
+
+  function input(v) {
+    if (run) return;
+    const i = st.sel;
+    if (st.mode === 'edit') {
+      if (st.given[i] === v && !st.entry[i]) return;
+      push();
+      st.given[i] = v; st.entry[i] = 0; st.auto[i] = 0; st.sample = false; rating = null;
+    } else {
+      if (st.given[i]) { msg = `Ô ${cname(i)} là số cho sẵn của đề. Chuyển sang “Nhập đề” nếu muốn sửa đề.`; render(); return; }
+      if (st.entry[i] === v) return;
+      push();
+      st.entry[i] = v; st.auto[i] = 0;
+    }
+    msg = ''; wrong.clear(); hintRes = null;
+    if (panelMode === 'hint' || panelMode === 'check' || panelMode === 'solve') panelMode = 'help';
+    commit();
+  }
+
+  function setMode(m) {
+    if (run) exitSteps();
+    st.mode = m; msg = '';
+    if (panelMode !== 'rate') panelMode = 'help';
+    commit();
+  }
+
+  function load(g, opts = {}) {
+    push();
+    st.given = g.slice(); st.entry = opts.entry || zero(); st.auto = zero();
+    st.mode = opts.mode || 'play'; st.sample = !!opts.sample;
+    wrong.clear(); hintRes = null; rating = opts.rating || null; msg = '';
+    panelMode = opts.panel || 'help';
+    if (run) { run = null; si = -1; }
+    st.sel = st.given.findIndex(v => !v); if (st.sel < 0) st.sel = 0;
+    commit();
+  }
+
+  function loadSample() {
+    const g = S.parse(SAMPLE), sol = S.parse(SAMPLE_SOL), e = zero();
+    SAMPLE_FILL.forEach(i => { e[i] = sol[i]; });
+    load(g, { entry: e, sample: true });
+    hist = [];
+  }
+
+  /* ---------- actions ---------- */
+  function doHint() {
+    if (run) exitSteps();
+    const inf = getInfo(), v = values();
+    if (inf.status === 'conflict' || S.conflicts(v).size) { hintRes = { type: 'conflict', text: 'Lưới đang có số trùng nhau (tô đỏ). Sửa các ô đó trước rồi xin gợi ý.', cells: [] }; }
+    else if (inf.status === 'none') { hintRes = { type: 'none', text: 'Đề này vô nghiệm nên không có gợi ý. Kiểm tra lại các số cho sẵn.', cells: [] }; }
+    else {
+      hintRes = S.hint(v, inf.status === 'unique' ? inf.solution : null);
+      if (!hintRes) hintRes = { type: 'none', text: 'Đề có nhiều lời giải và không còn bước suy luận chắc chắn nào, nên chưa có gợi ý.', cells: [] };
+    }
+    if (hintRes.cell !== undefined) st.sel = hintRes.cell;
+    panelMode = 'hint';
+    render();
+  }
+
+  function applyHint() {
+    if (!hintRes || hintRes.cell === undefined) return;
+    push();
+    if (st.mode === 'edit') st.mode = 'play';
+    st.entry[hintRes.cell] = hintRes.digit; st.auto[hintRes.cell] = 0;
+    st.sel = hintRes.cell; hintRes = null; panelMode = 'help'; wrong.clear();
+    msg = '';
+    commit();
+    doHint();
+  }
+
+  function doSolve() {
+    if (run) exitSteps();
+    const inf = getInfo();
+    panelMode = 'solve';
+    if (inf.status === 'conflict') { msg = 'Không giải được: các số cho sẵn bị trùng nhau.'; render(); return; }
+    if (inf.status === 'none') { msg = 'Không giải được: đề này vô nghiệm, không có cách điền nào hợp lệ.'; render(); return; }
+    if (inf.status === 'unknown') { msg = 'Chưa tìm được lời giải trong giới hạn tìm kiếm.'; render(); return; }
+    push();
+    let fixed = 0;
+    for (let i = 0; i < 81; i++) {
+      if (st.given[i]) continue;
+      if (st.entry[i] && st.entry[i] !== inf.solution[i]) fixed++;
+      if (st.entry[i] !== inf.solution[i]) { st.entry[i] = inf.solution[i]; st.auto[i] = 1; }
+    }
+    st.mode = 'play'; wrong.clear(); hintRes = null;
+    msg = (inf.status === 'multiple' ? 'Đề có nhiều lời giải; đây là một trong số đó.' : 'Đã điền lời giải duy nhất của đề.')
+      + (fixed ? ` Đã sửa ${fixed} ô bạn điền sai.` : '') + ' Số do máy điền có màu nhạt hơn. Bấm “Hoàn tác” để quay lại.';
+    commit();
+  }
+
+  function doCheck() {
+    if (run) exitSteps();
+    const inf = getInfo();
+    panelMode = 'check'; wrong.clear();
+    if (inf.status !== 'unique') { msg = inf.status === 'multiple' ? 'Đề có nhiều lời giải nên không thể đối chiếu từng ô.' : 'Đề chưa hợp lệ nên không thể đối chiếu.'; render(); return; }
+    let filled = 0;
+    for (let i = 0; i < 81; i++) if (!st.given[i] && st.entry[i]) { filled++; if (st.entry[i] !== inf.solution[i]) wrong.add(i); }
+    const empty = st.given.filter((g, i) => !g && !st.entry[i]).length;
+    msg = wrong.size ? `Có ${wrong.size} ô điền sai (gạch đỏ dưới số): ${[...wrong].map(cname).join(', ')}.`
+      : filled ? `Cả ${filled} ô bạn điền đều đúng.${empty ? ` Còn ${empty} ô trống.` : ''}` : 'Bạn chưa điền ô nào.';
+    render();
+  }
+
+  function doRate() {
+    if (run) exitSteps();
+    rating = S.rate(st.given);
+    panelMode = 'rate';
+    render();
+  }
+
+  function doGen(lv, btn) {
+    if (run) exitSteps();
+    document.querySelectorAll('.gen button').forEach(b => { b.disabled = true; });
+    btn.textContent = 'Đang tạo…';
+    setTimeout(() => {
+      const r = S.generate(lv);
+      document.querySelectorAll('.gen button').forEach(b => { b.disabled = false; b.textContent = LVNAME[b.dataset.lv]; });
+      load(r.puzzle, { rating: r.rating, panel: 'new' });
+    }, 30);
+  }
+
+  /* ---------- step-by-step ---------- */
+  function startSteps() {
+    const v = values();
+    const r = S.solveSteps(v);
+    if (r.status !== 'unique') {
+      panelMode = 'solve';
+      msg = { conflict: 'Không chạy được từng bước: lưới có số trùng nhau.', none: 'Không chạy được từng bước: lưới hiện tại vô nghiệm. Có thể có ô điền sai; bấm “Kiểm tra” hoặc “Xóa phần đã điền”.',
+        multiple: 'Không chạy được từng bước: đề có nhiều lời giải, nên không có chuỗi suy luận chắc chắn.', timeout: 'Tìm kiếm quá lâu.', error: 'Có lỗi khi suy luận.' }[r.status];
+      render();
+      return;
+    }
+    run = { start: v, steps: r.steps, level: r.level, trials: r.trials };
+    si = -1; panelMode = 'steps'; msg = ''; hintRes = null; wrong.clear();
+    render();
+  }
+  function go(n) {
+    if (!run) return;
+    si = Math.max(-1, Math.min(run.steps.length - 1, n));
+    render();
+  }
+  function exitSteps() { run = null; si = -1; panelMode = 'help'; render(); }
+  function keepSteps() {
+    if (!run) return;
+    const g = si < 0 ? run.start : run.steps[si].grid;
+    push();
+    for (let i = 0; i < 81; i++) if (!st.given[i] && g[i] && st.entry[i] !== g[i]) { st.entry[i] = g[i]; st.auto[i] = 1; }
+    st.mode = 'play';
+    run = null; si = -1; panelMode = 'help';
+    msg = 'Đã giữ các số tới bước bạn chọn. Bạn có thể giải tiếp.';
+    commit();
+  }
+
+  function shortStep(s) {
+    if (s.type === 'backtrack') return `thử ${cname(s.cell)} = ${s.digit}, quay lui`;
+    if (s.elims) { const n = new Set(s.elims.map(e => e[0])).size; return `loại ${[...new Set(s.elims.map(e => e[1]))].sort().join(', ')} ở ${n} ô`; }
+    return `${cname(s.cell)} = ${s.digit}`;
+  }
+
+  /* ---------- rendering ---------- */
+  function render() {
+    const stepping = !!run;
+    const step = stepping && si >= 0 ? run.steps[si] : null;
+    const grid = stepping ? (step ? step.grid : run.start) : values();
+    const showCands = stepping || st.cands;
+    const elimBefore = stepping ? (si > 0 ? run.steps[si - 1].elim : null) : null;
+    const cand = showCands ? S.candidates(grid, elimBefore) : null;
+    const struck = {};
+    if (step && step.elims) for (const [i, d] of step.elims) (struck[i] = struck[i] || []).push(d);
+    const bad = S.conflicts(grid);
+    const focusSet = new Set(stepping ? (step ? step.cells : []) : hintRes && hintRes.cells ? hintRes.cells : []);
+    const areaSet = new Set(stepping ? (step ? step.area : []) : hintRes && hintRes.area ? hintRes.area : []);
+    const selV = grid[st.sel];
+    const sr = S.ROW[st.sel], sc = S.COL[st.sel], sb = S.BOX[st.sel];
+
+    for (let i = 0; i < 81; i++) {
+      const b = cells[i], v = grid[i], r = S.ROW[i], c = S.COL[i];
+      const isGiven = stepping ? !!st.given[i] : !!st.given[i];
+      const cls = ['cell'];
+      if (c % 3 === 2 && c < 8) cls.push('br');
+      if (r % 3 === 2 && r < 8) cls.push('bb');
+      if (isGiven) cls.push('given');
+      else if (v && (stepping ? !run.start[i] : st.auto[i])) cls.push('auto');
+      if (!stepping) {
+        if (i === st.sel) cls.push('sel');
+        else if (v && v === selV) cls.push('same');
+        else if (r === sr || c === sc || S.BOX[i] === sb) cls.push('peer');
+      }
+      if (areaSet.has(i)) cls.push('area');
+      if (focusSet.has(i)) cls.push('focus');
+      if (step && step.cell === i && !step.elims) cls.push('placed');
+      if (bad.has(i)) cls.push('bad');
+      if (wrong.has(i)) cls.push('wrong');
+      b.className = cls.join(' ');
+      b.tabIndex = i === st.sel ? 0 : -1;
+      if (v) {
+        b.textContent = v;
+      } else if (showCands) {
+        const ds = S.digitsOf(cand[i]), x = struck[i] || [];
+        b.innerHTML = '<span class="cands">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d =>
+          `<span${x.includes(d) ? ' class="x"' : ''}>${ds.includes(d) ? d : ''}</span>`).join('') + '</span>';
+      } else b.textContent = '';
+      b.setAttribute('aria-label', `Hàng ${r + 1}, cột ${c + 1}, ${v ? (isGiven ? 'số cho sẵn ' : '') + v : 'trống'}${bad.has(i) ? ', bị trùng' : ''}${wrong.has(i) ? ', sai' : ''}`);
+    }
+
+    $('m-edit').setAttribute('aria-checked', st.mode === 'edit');
+    $('m-play').setAttribute('aria-checked', st.mode === 'play');
+    pad.querySelectorAll('button').forEach(b => { b.disabled = stepping; });
+    $('b-undo').disabled = !hist.length || stepping;
+    $('b-steps').textContent = stepping ? 'Đang chạy từng bước' : 'Giải từng bước';
+    $('b-steps').disabled = stepping;
+    $('c-cands').checked = st.cands;
+    $('sample').hidden = !st.sample;
+    renderStatus(grid, bad);
+    renderPanel(step);
+  }
+
+  function renderStatus(grid, bad) {
+    const inf = getInfo();
+    const nGiven = st.given.filter(Boolean).length;
+    let text, sub = '', cls = '';
+    if (run) {
+      text = 'Đang xem từng bước suy luận';
+      sub = 'Dùng nút Sau và Trước, hoặc phím mũi tên trái phải.';
+    } else if (bad.size) { text = 'Có số trùng nhau trong cùng hàng, cột hoặc khối (tô đỏ).'; cls = 'warn'; }
+    else if (!nGiven) { text = 'Lưới đang trống.'; sub = 'Gõ các số cho sẵn của đề, hoặc tạo đề mới.'; }
+    else if (inf.status === 'none') { text = 'Đề này vô nghiệm: không có cách điền nào hợp lệ.'; cls = 'warn'; }
+    else if (inf.status === 'unknown') { text = 'Chưa xác định được số lời giải.'; }
+    else if (inf.status === 'multiple') { text = `Đề có nhiều hơn một lời giải (${nGiven} số cho sẵn).`; cls = 'warn'; sub = 'Một đề Sudoku chuẩn cần đúng một lời giải.'; }
+    else {
+      const empty = st.given.filter(g => !g).length, filled = st.given.filter((g, i) => !g && st.entry[i]).length;
+      const done = grid.every((v, i) => v === inf.solution[i]);
+      if (done && filled) { text = 'Bạn đã giải xong đề này.'; cls = 'ok'; }
+      else { text = 'Đề hợp lệ, có đúng một lời giải.'; sub = `${nGiven} số cho sẵn · đã điền ${filled} trên ${empty} ô trống`; }
+    }
+    if (!run && st.mode === 'edit') sub = 'Đang nhập đề: số bạn gõ trở thành số cho sẵn.' + (sub ? ' ' + sub : '');
+    statusEl.className = cls;
+    statusEl.innerHTML = text + (sub ? `<small>${sub}</small>` : '');
+  }
+
+  function ratingHtml(r) {
+    if (!r || r.status !== 'unique') {
+      return { conflict: '<p>Đề có số trùng nhau nên chưa chấm được.</p>', none: '<p>Đề vô nghiệm nên không chấm được.</p>',
+        multiple: '<p>Đề có nhiều lời giải nên không chấm được độ khó.</p>' }[r && r.status] || '<p>Chưa chấm được.</p>';
+    }
+    const ent = Object.entries(r.used).sort((a, b) => b[1] - a[1]);
+    const max = Math.max(...ent.map(e => e[1]));
+    const why = r.level === 1 ? 'Chỉ cần tìm ô còn một khả năng hoặc chỗ duy nhất cho một số trong hàng, cột, khối.'
+      : r.level === 2 ? 'Cần thêm kỹ thuật loại ứng viên: khóa ứng viên hoặc cặp đôi.'
+      : `Suy luận cơ bản bị bế tắc, phải thử và quay lui ${r.trials} lần.`;
+    return `<div class="big">${r.label}</div>
+      <div class="lv" aria-hidden="true">${[1, 2, 3, 4].map(k => `<span class="${k <= r.score ? 'on' : ''}"></span>`).join('')}</div>
+      <p>${why}</p>
+      <p class="pre" style="padding:0">${r.clues} số cho sẵn · ${r.steps} bước để giải</p>
+      <div class="bars">${ent.map(([k, n]) => `<div class="bar"><span>${k}</span><i style="width:${Math.max(4, n / max * 100)}%"></i><b>${n}</b></div>`).join('')}</div>`;
+  }
+
+  function renderPanel(step) {
+    let h = '';
+    if (panelMode === 'steps' && run) {
+      const n = run.steps.length;
+      const head = si < 0 ? '<h2>Bắt đầu</h2>' : `<h2>Bước ${si + 1} / ${n}<span class="tag">${step.name}</span></h2>`;
+      const body = si < 0
+        ? `<p>Lưới hiện tại còn ${run.start.filter(v => !v).length} ô trống. Mỗi bước dưới đây là một suy luận; ô đang xét tô vàng đậm, vùng liên quan tô vàng nhạt, số bị loại gạch đỏ.</p><p>${run.trials ? `Đề này cần thử và quay lui ${run.trials} lần.` : 'Đề này giải được hoàn toàn bằng suy luận.'}</p>`
+        : `<p>${step.text}</p>`;
+      h = head + body + `<div class="row" style="margin-top:10px">
+          <button id="s-first" ${si < 0 ? 'disabled' : ''}>Về đầu</button>
+          <button id="s-prev" ${si < 0 ? 'disabled' : ''}>‹ Trước</button>
+          <button id="s-next" class="pri" ${si >= n - 1 ? 'disabled' : ''}>Sau ›</button>
+          <button id="s-last" ${si >= n - 1 ? 'disabled' : ''}>Đến cuối</button></div>
+        <div class="row" style="margin-top:8px"><button id="s-keep">Giữ kết quả tới đây</button><button id="s-exit">Thoát</button></div>
+        <ol class="steplist" id="steplist">${run.steps.map((s, k) => `<li><button data-k="${k}" class="${k === si ? 'cur' : ''}"><span class="n">${k + 1}.</span>${s.name}: ${shortStep(s)}</button></li>`).join('')}</ol>`;
+    } else if (panelMode === 'hint' && hintRes) {
+      const t = hintRes;
+      if (t.cell !== undefined && t.digit) {
+        h = `<h2>Gợi ý<span class="tag">${t.name}</span></h2>`
+          + (t.pre && t.pre.length ? `<p>Trước hết, loại bớt ứng viên:</p><ul class="pre">${t.pre.map(p => `<li>${p.text}</li>`).join('')}</ul><p>Sau đó:</p>` : '')
+          + `<p>${t.text}</p><div class="row" style="margin-top:10px"><button id="h-apply" class="pri">Điền ${t.digit} vào ${cname(t.cell)}</button><button id="h-close">Đóng</button></div>`;
+      } else h = `<h2>Gợi ý</h2><p>${t.text}</p><div class="row"><button id="h-close">Đóng</button></div>`;
+    } else if (panelMode === 'rate') {
+      h = `<h2>Độ khó của đề</h2>${ratingHtml(rating)}`;
+    } else if (panelMode === 'new' && rating) {
+      h = `<h2>Đề mới đã sẵn sàng</h2><p>Đề có đúng một lời giải, đã được kiểm tra khi tạo.</p>${ratingHtml(rating)}`;
+    } else if ((panelMode === 'solve' || panelMode === 'check') && msg) {
+      h = `<h2>${panelMode === 'check' ? 'Kiểm tra' : 'Giải'}</h2><p>${msg}</p>`;
+    } else {
+      h = `<h2>Cách dùng</h2>
+        <p>Chọn một ô rồi gõ số <kbd>1</kbd>–<kbd>9</kbd> hoặc bấm bàn số. Phím mũi tên để di chuyển, <kbd>Backspace</kbd> để xóa.</p>
+        <p>“Nhập đề” để gõ đề của bạn, “Tự giải” để điền lời giải. Số trùng nhau được tô đỏ ngay khi gõ.</p>
+        ${msg ? `<p><b>${msg}</b></p>` : ''}
+        <div class="legend"><span><b>5</b> số cho sẵn</span><span><em>5</em> số bạn điền</span><span>H3C5: hàng 3, cột 5</span></div>`;
+    }
+    panel.innerHTML = h;
+    const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
+    on('s-first', () => go(-1)); on('s-prev', () => go(si - 1)); on('s-next', () => go(si + 1)); on('s-last', () => go(run.steps.length - 1));
+    on('s-keep', keepSteps); on('s-exit', exitSteps);
+    on('h-apply', applyHint); on('h-close', () => { hintRes = null; panelMode = 'help'; render(); });
+    const list = $('steplist');
+    if (list) {
+      list.onclick = e => { const b = e.target.closest('button[data-k]'); if (b) go(+b.dataset.k); };
+      const cur = list.querySelector('.cur');
+      if (cur) { const li = cur.parentElement; if (li.offsetTop < list.scrollTop || li.offsetTop + li.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = li.offsetTop - list.clientHeight / 2; }
+    }
+  }
+
+  /* ---------- events ---------- */
+  board.addEventListener('keydown', e => {
+    if (run) return;
+    const k = e.key, i = st.sel, r = S.ROW[i], c = S.COL[i];
+    if (k.startsWith('Arrow')) {
+      e.preventDefault();
+      const nr = k === 'ArrowUp' ? (r + 8) % 9 : k === 'ArrowDown' ? (r + 1) % 9 : r;
+      const nc = k === 'ArrowLeft' ? (c + 8) % 9 : k === 'ArrowRight' ? (c + 1) % 9 : c;
+      select(nr * 9 + nc, true);
+    } else if (/^[1-9]$/.test(k)) { e.preventDefault(); input(+k); cells[st.sel].focus({ preventScroll: true }); }
+    else if (['Backspace', 'Delete', '0', '.', ' '].includes(k)) { e.preventDefault(); input(0); cells[st.sel].focus({ preventScroll: true }); }
+  });
+  document.addEventListener('keydown', e => {
+    if (!run || e.target.tagName === 'TEXTAREA') return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(si + 1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); go(si - 1); }
+    else if (e.key === 'Escape') exitSteps();
+  });
+  $('m-edit').onclick = () => setMode('edit');
+  $('m-play').onclick = () => setMode('play');
+  $('b-hint').onclick = doHint;
+  $('b-steps').onclick = startSteps;
+  $('b-solve').onclick = doSolve;
+  $('b-check').onclick = doCheck;
+  $('b-rate').onclick = doRate;
+  $('b-undo').onclick = () => {
+    if (!hist.length) return;
+    const h = hist.pop();
+    Object.assign(st, h);
+    wrong.clear(); hintRes = null; msg = ''; if (panelMode !== 'rate') panelMode = 'help';
+    commit();
+  };
+  $('b-reset').onclick = () => { if (run) exitSteps(); push(); st.entry = zero(); st.auto = zero(); wrong.clear(); hintRes = null; msg = 'Đã xóa các số bạn điền, giữ nguyên đề.'; panelMode = 'help'; commit(); };
+  $('b-clear').onclick = () => { load(zero(), { mode: 'edit' }); };
+  document.querySelectorAll('.gen button').forEach(b => { b.onclick = () => doGen(b.dataset.lv, b); });
+  $('c-cands').onchange = e => { st.cands = e.target.checked; commit(); };
+  $('t-io').oninput = e => { st.io = e.target.value; };
+  $('b-load').onclick = () => {
+    const g = S.parse($('t-io').value);
+    const m = $('io-msg');
+    if (!g) { m.textContent = 'Cần đúng 81 chữ số (0 hoặc dấu chấm là ô trống).'; return; }
+    load(g, { mode: 'play' });
+    m.textContent = 'Đã nạp đề.';
+  };
+  $('b-copy').onclick = () => {
+    const s = S.stringify(st.given);
+    $('t-io').value = s; st.io = s;
+    const m = $('io-msg');
+    navigator.clipboard?.writeText(s).then(() => { m.textContent = 'Đã chép đề vào bộ nhớ tạm.'; }, () => { m.textContent = 'Đề đã hiện ở ô trên, bạn có thể tự chép.'; })
+      ?? (m.textContent = 'Đề đã hiện ở ô trên, bạn có thể tự chép.');
+  };
+
+  /* ---------- boot ---------- */
+  const okArr = a => Array.isArray(a) && a.length === 81 && a.every(v => Number.isInteger(v) && v >= 0 && v <= 9);
+  function start(data) {
+    let d = data && okArr(data.given) ? data : null;
+    if (!d) { try { const x = JSON.parse(localStorage.getItem('sudoku-vi-v1')); if (x && okArr(x.given)) d = x; } catch (e) { /* ignore */ } }
+    if (d && okArr(d.entry) && okArr(d.auto)) {
+      st = { given: d.given, entry: d.entry, auto: d.auto, mode: d.mode === 'edit' ? 'edit' : 'play', sel: Number.isInteger(d.sel) && d.sel >= 0 && d.sel < 81 ? d.sel : 0,
+        cands: !!d.cands, sample: !!d.sample, io: typeof d.io === 'string' ? d.io : '' };
+      $('t-io').value = st.io;
+      render();
+    } else loadSample();
+  }
+  window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
