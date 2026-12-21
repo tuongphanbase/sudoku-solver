@@ -15,5 +15,5 @@ Mở `index.html` trong trình duyệt. Toàn bộ logic nằm trong `sudoku.js`
 
 ```sh
 node test/engine.test.js          # bộ giải
-npm install jsdom@24 && node test/ui.test.js   # giao diện (cần jsdom)
+npm install && npm test           # toàn bộ, gồm giao diện (cần jsdom)
 ```

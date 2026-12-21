@@ -145,6 +145,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   dom = make({ 'sudoku-vi-v1': saved });
   w = dom.window; d = w.document; await sleep(50);
   ok(d.querySelectorAll('#board .cell.given').length === 21 && d.querySelectorAll('.cands').length > 0, 'Tải lại trang vẫn giữ đề và tùy chọn');
+  const rows = d.querySelectorAll('#board > [role=row]');
+  ok(rows.length === 9 && [...rows].every(r => r.querySelectorAll('[role=gridcell]').length === 9), 'Lưới có 9 hàng, mỗi hàng 9 ô (cho trình đọc màn hình)');
   ok(!errors.length, 'Không có lỗi JavaScript: ' + JSON.stringify(errors));
   console.log(fail ? `\n${fail} lỗi` : '\nTất cả đều qua');
 })();

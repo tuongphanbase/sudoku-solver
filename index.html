@@ -45,6 +45,7 @@ header p{margin:0;max-width:62ch;color:#dfe6ff}
 .cols{grid-column:2;grid-template-columns:repeat(9,minmax(0,1fr));align-items:end;padding-bottom:3px}
 .rows{grid-row:2;grid-template-rows:repeat(9,minmax(0,1fr));align-items:center;padding-right:4px}
 #board{grid-column:2;grid-row:2;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));aspect-ratio:1;border:3px solid var(--line);container-type:inline-size;background:var(--bg);user-select:none}
+.brow{display:contents}
 .cell{all:unset;box-sizing:border-box;position:relative;display:grid;place-items:center;border-right:1px solid var(--thin);border-bottom:1px solid var(--thin);font-size:6.4cqi;font-weight:500;color:var(--accent);cursor:pointer;aspect-ratio:1;font-variant-numeric:tabular-nums}
 .cell.br{border-right:2px solid var(--line)}
 .cell.bb{border-bottom:2px solid var(--line)}
@@ -192,7 +193,14 @@ kbd{font:13px ui-monospace,Menlo,monospace;border:1px solid var(--btnline);borde
   }
 
   /* ---------- building ---------- */
-  const cells = [];
+  const cells = [], rowEls = [];
+  for (let r = 0; r < 9; r++) {
+    const row = document.createElement('div');
+    row.className = 'brow';
+    row.setAttribute('role', 'row');
+    board.appendChild(row);
+    rowEls.push(row);
+  }
   for (let i = 0; i < 81; i++) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -201,7 +209,7 @@ kbd{font:13px ui-monospace,Menlo,monospace;border:1px solid var(--btnline);borde
     b.setAttribute('role', 'gridcell');
     b.tabIndex = -1;
     b.addEventListener('click', () => select(i, false));
-    board.appendChild(b);
+    rowEls[S.ROW[i]].appendChild(b);
     cells.push(b);
   }
   pad.innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button type="button" data-d="${d}" aria-label="Điền ${d}">${d}</button>`).join('')
