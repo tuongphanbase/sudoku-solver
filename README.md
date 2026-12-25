@@ -1,5 +1,7 @@
 # Giải Sudoku từng bước
 
+Trang web: https://tuongphanbase.github.io/sudoku-solver/
+
 Ứng dụng giải Sudoku 9x9 chạy hoàn toàn trong trình duyệt, không cần máy chủ.
 
 - Nhập đề, hoặc tạo đề mới ở mức Dễ, Trung bình, Khó (đề nào cũng có đúng một lời giải).
